@@ -4,15 +4,16 @@
 
 import { addEntry, watchEntries, storeMode } from "./store.js";
 import { botReply, MAX_TURN, normalizeTab } from "./bot.js";
+import { pickExample } from "./examples.js";
 
 const MAX_LENGTH = 200;
 const KINDS = ["good", "comment", "reply"]; // 決めた種類（これ以外は good として扱う）
 
 // メニューごとの案内と、書く欄の薄い字（11/29 久末さん）
 const MENU = {
-  now: { guide: "心の中に、いつもと違う気持ちが出たときに。ひとことだけでも。", hint: "いまのきもちを書く" },
-  morning: { guide: "朝、今日をどんな一日にしたいかを。", hint: "今日をどんな一日にしたいかを書く" },
-  night: { guide: "今日あった良かったことを教えてください（1〜3つ）。", hint: "今日あった良かったことを書く" },
+  now: { guide: "心の中に、いつもと違う気持ちが出たときに。ひとことだけでも。" },
+  morning: { guide: "朝、今日をどんな一日にしたいかを。" },
+  night: { guide: "今日あった良かったことを教えてください（1〜3つ）。" },
 };
 let currentTab = "now"; // いま開いているメニュー
 
@@ -133,7 +134,7 @@ function startReply(key, turn, text, tab) {
 function cancelReply() {
   replyTarget = null;
   $("#replyTo").removeClass("show");
-  $("#text").attr("placeholder", MENU[currentTab].hint);
+  $("#text").attr("placeholder", pickExample(currentTab)); // 薄い字の例は、出すたびに替える
 }
 
 // ---------- 送る ----------
