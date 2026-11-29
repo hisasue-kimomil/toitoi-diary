@@ -3,10 +3,18 @@
 // 保存は store.js、toitoi の返事の文は bot.js に任せる。
 
 import { addEntry, watchEntries, storeMode } from "./store.js";
-import { botReply, MAX_TURN } from "./bot.js";
+import { botReply, MAX_TURN, normalizeTab } from "./bot.js";
 
 const MAX_LENGTH = 200;
-const KINDS = ["good", "comment", "reply"]; // 決めた種類（これ以外は「良かったこと」として扱う）
+const KINDS = ["good", "comment", "reply"]; // 決めた種類（これ以外は good として扱う）
+
+// メニューごとの案内と、書く欄の薄い字（11/29 久末さん）
+const MENU = {
+  now: { guide: "心の中に、いつもと違う気持ちが出たときに。ひとことだけでも。", hint: "今の気持ちを書く" },
+  morning: { guide: "朝、今日をどんな一日にしたいかを。", hint: "今日をどんな一日にしたいかを書く" },
+  night: { guide: "今日あった良かったことを教えてください（1〜3つ）。", hint: "今日あった良かったことを書く" },
+};
+let currentTab = "now"; // いま開いているメニュー
 
 let replyTarget = null; // 返信先のコメント { key, turn, text }。返信中でなければ null
 let sending = false;    // 送っている途中か（二重に送らないため）
@@ -32,8 +40,10 @@ function render(key, e) {
   const isBot = e.who === "toitoi";                       // 決めた値のときだけ toitoi として扱う
   const kind = KINDS.includes(e.kind) ? e.kind : "good";
   const turn = Number(e.turn) || 0;
+  const tab = normalizeTab(e.tab);                       // 印のない古い書き込みは「夜」
 
-  const $row = $("<div>").addClass("row");
+  const $row = $("<div>").addClass("row").attr("data-tab", tab);
+  if (tab !== currentTab) $row.hide();                   // 開いているメニューの分だけ見せる
   if (!isBot) $row.addClass("me");
 
   if (isBot) {
@@ -55,7 +65,7 @@ function render(key, e) {
       .attr("type", "button")
       .addClass("rp")
       .text("返信する")
-      .on("click", () => startReply(key, turn, e.text))
+      .on("click", () => startReply(key, turn, e.text, tab))
       .appendTo($bub);
   }
 
@@ -77,8 +87,8 @@ function render(key, e) {
 }
 
 // ---------- 返信を始める・やめる ----------
-function startReply(key, turn, text) {
-  replyTarget = { key, turn, text };
+function startReply(key, turn, text, tab) {
+  replyTarget = { key, turn, text, tab };
   const short = text.length > 24 ? text.slice(0, 24) + "…" : text;
   $("#replyText").text("返信先：toitoi「" + short + "」");
   $("#replyTo").addClass("show");
@@ -88,7 +98,7 @@ function startReply(key, turn, text) {
 function cancelReply() {
   replyTarget = null;
   $("#replyTo").removeClass("show");
-  $("#text").attr("placeholder", "良かったことを書く（1〜3つ）");
+  $("#text").attr("placeholder", MENU[currentTab].hint);
 }
 
 // ---------- 送る ----------
@@ -109,7 +119,8 @@ async function send() {
 
   try {
     // ① 自分の書き込みを保存する
-    const mine = { name, text, time: nowText(), kind: target ? "reply" : "good", who: "me" };
+    const tab = target ? target.tab : currentTab;          // 返信は、返信先と同じメニューに入れる
+    const mine = { name, text, time: nowText(), kind: target ? "reply" : "good", who: "me", tab };
     if (target) mine.parent = target.key;
     const myKey = await addEntry(mine);
 
@@ -120,7 +131,8 @@ async function send() {
     const turn = target ? target.turn + 1 : 1;
     await addEntry({
       name: "toitoi",
-      text: botReply(text, turn),
+      text: botReply(text, turn, tab),
+      tab,
       time: nowText(),
       kind: "comment",
       who: "toitoi",
@@ -149,13 +161,24 @@ $("#text").on("keydown", function (e) {
 
 $("#cancel").on("click", cancelReply);
 
-// タブ：朝・夜は準備中（作業11で作る）
-$(".tabs button").on("click", function () {
+// メニューを切り替える：そのメニューの書き込みだけを見せ、案内と薄い字を替える
+function showTab(tab) {
+  currentTab = tab;
   $(".tabs button").removeClass("on");
-  $(this).addClass("on");
-  const tab = $(this).data("tab");
-  $("#soon").text(tab === "good" ? "" : "朝・夜は準備中です（時間が残れば作ります）。");
+  $('.tabs button[data-tab="' + tab + '"]').addClass("on");
+  $("#guide").text(MENU[tab].guide);
+  cancelReply();
+  $("#output .row").each(function () {
+    $(this).toggle($(this).attr("data-tab") === tab);
+  });
+  const out = $("#output")[0];
+  out.scrollTop = out.scrollHeight;
+}
+
+$(".tabs button").on("click", function () {
+  showTab($(this).data("tab"));
 });
+showTab("now");
 
 // ---------- 始めに：保存先を表示し、届いた分を表示し続ける ----------
 $("#mode").text(

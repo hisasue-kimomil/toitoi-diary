@@ -19,13 +19,13 @@
       </div>
     </header>
 
-    <!-- タブ：今は「良かったこと」だけ動く -->
+    <!-- メニュー：今の気持ち／朝／夜（書き込みはメニューごとに分けて出す） -->
     <nav class="tabs">
-      <button type="button" class="on" data-tab="good">良かったこと</button>
+      <button type="button" class="on" data-tab="now">今の気持ち</button>
       <button type="button" data-tab="morning">朝</button>
       <button type="button" data-tab="night">夜</button>
     </nav>
-    <p class="soon" id="soon"></p>
+    <p class="guide" id="guide"></p>
 
     <!-- 表示欄：吹き出しがここに足されていく -->
     <div id="output"></div>
@@ -39,7 +39,7 @@
     <!-- 書く欄 -->
     <div class="inp">
       <input type="text" id="uname" value="久末" maxlength="20" aria-label="名前">
-      <textarea id="text" maxlength="200" placeholder="良かったことを書く（1〜3つ）" aria-label="本文"></textarea>
+      <textarea id="text" maxlength="200" placeholder="" aria-label="本文"></textarea>
       <button type="button" id="send">送る</button>
     </div>
     <p class="notice" id="notice"></p>
