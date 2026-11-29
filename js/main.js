@@ -10,11 +10,17 @@ const KINDS = ["good", "comment", "reply"]; // 決めた種類（これ以外は
 
 // メニューごとの案内と、書く欄の薄い字（11/29 久末さん）
 const MENU = {
-  now: { guide: "心の中に、いつもと違う気持ちが出たときに。ひとことだけでも。", hint: "今の気持ちを書く" },
+  now: { guide: "心の中に、いつもと違う気持ちが出たときに。ひとことだけでも。", hint: "いまのきもちを書く" },
   morning: { guide: "朝、今日をどんな一日にしたいかを。", hint: "今日をどんな一日にしたいかを書く" },
   night: { guide: "今日あった良かったことを教えてください（1〜3つ）。", hint: "今日あった良かったことを書く" },
 };
 let currentTab = "now"; // いま開いているメニュー
+
+// 返事の間（11/29 久末さん「人に傾聴してもらっているような心地よさ」）
+// この画面で送った書き込みへの toitoi の返事だけ、「…」を出してから1行ずつ間を置いて出す。過去の分はすぐ出す。
+const PACE = { think: 1600, gap: [1400, 1600, 1600] };  // ミリ秒。think＝「…」を出す長さ、gap＝行と行の間
+const FAST = new URLSearchParams(location.search).has("fast"); // 試験のときだけ間を飛ばす（?fast）
+const waitingFor = new Set();                             // 返事を間を置いて出す、自分の書き込みの番号
 
 let replyTarget = null; // 返信先のコメント { key, turn, text }。返信中でなければ null
 let sending = false;    // 送っている途中か（二重に送らないため）
@@ -55,18 +61,43 @@ function render(key, e) {
   if (kind === "reply") $bub.addClass("reply");
 
   // 文字は全部 .text() で入れる（書かれた <b> や <script> を、文字のまま見せるため）
-  $("<div>").addClass("body").text(e.text).appendTo($bub);
-  $("<span>").addClass("meta").text(String(e.name || "") + "　" + String(e.time || "")).appendTo($bub);
+  const $body = $("<div>").addClass("body").appendTo($bub);
+  const $meta = $("<span>").addClass("meta").text(String(e.name || "") + "　" + String(e.time || ""));
 
-  // toitoi のコメントで、まだ閉じていないものにだけ［返信する］を付ける
-  // （返信が付いたコメントには出さない。話が枝分かれしないように）
-  if (isBot && kind === "comment" && turn < MAX_TURN && !replied.has(key)) {
-    replyButtons[key] = $("<button>")
-      .attr("type", "button")
-      .addClass("rp")
-      .text("返信する")
-      .on("click", () => startReply(key, turn, e.text, tab))
-      .appendTo($bub);
+  // 名前・日時と［返信する］を付ける（toitoi の返事は、全部の行を出し終えてから）
+  const finish = () => {
+    $meta.appendTo($bub);
+    // toitoi のコメントで、まだ閉じていないものにだけ［返信する］を付ける
+    // （返信が付いたコメントには出さない。話が枝分かれしないように）
+    if (isBot && kind === "comment" && turn < MAX_TURN && !replied.has(key)) {
+      replyButtons[key] = $("<button>")
+        .attr("type", "button")
+        .addClass("rp")
+        .text("返信する")
+        .on("click", () => startReply(key, turn, e.text, tab))
+        .appendTo($bub);
+    }
+    scrollToEnd();
+  };
+
+  const lines = e.text.split("\n");
+  const slow = isBot && !FAST && waitingFor.delete(e.parent);
+  if (!slow) {
+    $body.text(e.text);
+    finish();
+  } else {
+    // 「…」を出して間を置き、1行ずつふわっと出す
+    const $think = $("<span>").addClass("think").text("…").appendTo($body);
+    let wait = PACE.think;
+    lines.forEach((line, i) => {
+      setTimeout(() => {
+        $think.remove();
+        $("<span>").addClass("ln").text(line).appendTo($body);
+        scrollToEnd();
+        if (i === lines.length - 1) finish();
+      }, wait);
+      wait += PACE.gap[Math.min(i, PACE.gap.length - 1)];
+    });
   }
 
   // 返信が届いたら、返信先のコメントの［返信する］を消す
@@ -81,7 +112,11 @@ function render(key, e) {
   $row.append($bub);
   $("#output").append($row);
 
-  // 課題の最低限②：いちばん下（最新）までスクロールする
+  scrollToEnd();
+}
+
+// 課題の最低限②：いちばん下（最新）までスクロールする
+function scrollToEnd() {
   const out = $("#output")[0];
   out.scrollTop = out.scrollHeight;
 }
@@ -123,6 +158,7 @@ async function send() {
     const mine = { name, text, time: nowText(), kind: target ? "reply" : "good", who: "me", tab };
     if (target) mine.parent = target.key;
     const myKey = await addEntry(mine);
+    waitingFor.add(myKey);                              // この書き込みへの返事は、間を置いて出す
 
     $("#text").val("");
     cancelReply();
