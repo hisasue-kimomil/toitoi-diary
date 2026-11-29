@@ -1,0 +1,148 @@
+/* toitoi 日記版（G's 課題4）の見た目
+   画面の見本 ver1.0 に合わせた。色は4つだけ（墨・灰・線・青）＋自分の吹き出しの淡い緑 */
+
+:root {
+  --ink: #12304a;     /* 文字 */
+  --sub: #5b6b7a;     /* 小さな文字（名前・日時） */
+  --line: #d9e2ea;    /* 線 */
+  --soft: #f5f9fb;    /* 表示欄の背景 */
+  --accent: #0f6e8c;  /* ボタン・返信の線 */
+  --me: #eef5e9;      /* 自分の吹き出し */
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #fff;
+  font-family: "Noto Sans JP", "Yu Gothic", "游ゴシック", YuGothic, "Hiragino Sans", Meiryo, sans-serif;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+/* 画面全体（スマホの幅くらいに収める） */
+.wrap {
+  max-width: 420px;
+  margin: 24px auto;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+}
+
+/* 見出し */
+.hd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line);
+}
+.hd img { width: 34px; height: 34px; }
+.hd h1 { font-size: 17px; margin: 0; letter-spacing: .04em; }
+.hd p { font-size: 11px; color: var(--sub); margin: 0; line-height: 1.4; }
+
+/* タブ（良かったこと／朝／夜） */
+.tabs { display: flex; gap: 6px; margin: 8px 0; }
+.tabs button {
+  flex: 1;
+  padding: 2px 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--sub);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.tabs button.on { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+
+/* 表示欄（課題の最低限②：超えたらスクロール） */
+#output {
+  height: 300px;
+  overflow: auto;
+  padding: 10px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+/* 吹き出し1件 */
+.row { display: flex; align-items: flex-end; gap: 6px; margin-bottom: 10px; }
+.row.me { justify-content: flex-end; }               /* 自分は右 */
+.av { width: 40px; height: 40px; flex: none; }       /* toitoi の顔 */
+.bub {
+  max-width: 80%;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  word-break: break-word;
+}
+.row.me .bub { background: var(--me); }
+.bub.reply { border-left: 3px solid var(--accent); }  /* 返信は左に線 */
+.meta { display: block; margin-top: 2px; font-size: 10px; color: var(--sub); }
+
+/* 「返信する」 */
+.rp {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 0;
+  font: inherit;
+  font-size: 11px;
+  color: var(--accent);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 返信先の行（はじめは隠す） */
+#replyTo {
+  display: none;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--accent);
+  background: #e6f4fa;
+  border-radius: 8px;
+}
+#replyTo.show { display: flex; }
+#cancel { flex: none; font: inherit; font-size: 11px; color: var(--sub); background: none; border: none; text-decoration: underline; cursor: pointer; }
+
+/* 書く欄 */
+.inp { display: flex; gap: 6px; margin-top: 8px; }
+.inp input, .inp textarea {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#uname { width: 64px; }
+#text { flex: 1; height: 38px; resize: none; }
+#send {
+  font: inherit;
+  font-size: 13px;
+  padding: 0 12px;
+  color: var(--accent);
+  background: #fff;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  cursor: pointer;
+}
+#send:disabled { opacity: .5; cursor: default; }
+
+/* 準備中（朝・夜） */
+.soon { font-size: 12px; color: var(--sub); text-align: center; margin: 6px 0 0; }
+
+/* 本文は改行をそのまま見せる */
+.bub .body { white-space: pre-wrap; }
+
+/* お知らせ・保存先 */
+.notice { min-height: 1em; margin: 4px 0 0; font-size: 12px; color: #a8531f; }
+.mode { margin: 2px 0 0; font-size: 11px; color: var(--sub); text-align: right; }

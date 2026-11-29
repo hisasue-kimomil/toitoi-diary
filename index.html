@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>きもちのしおり（G's 課題4・名前は仮）</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="wrap">
+
+    <!-- 見出し：題と toitoi 2人 -->
+    <header class="hd">
+      <img src="img/head_boy.webp" alt="">
+      <img src="img/head_girl.webp" alt="">
+      <div>
+        <h1>きもちのしおり</h1>
+        <p>（名前は仮）toitoi と書く日記・G's 課題</p>
+      </div>
+    </header>
+
+    <!-- タブ：今は「良かったこと」だけ動く -->
+    <nav class="tabs">
+      <button type="button" class="on" data-tab="good">良かったこと</button>
+      <button type="button" data-tab="morning">朝</button>
+      <button type="button" data-tab="night">夜</button>
+    </nav>
+    <p class="soon" id="soon"></p>
+
+    <!-- 表示欄：吹き出しがここに足されていく -->
+    <div id="output"></div>
+
+    <!-- 返信先の行：［返信する］を押したときだけ出る -->
+    <div id="replyTo">
+      <span id="replyText"></span>
+      <button type="button" id="cancel">やめる</button>
+    </div>
+
+    <!-- 書く欄 -->
+    <div class="inp">
+      <input type="text" id="uname" value="久末" maxlength="20" aria-label="名前">
+      <textarea id="text" maxlength="200" placeholder="良かったことを書く（1〜3つ）" aria-label="本文"></textarea>
+      <button type="button" id="send">送る</button>
+    </div>
+    <p class="notice" id="notice"></p>
+    <p class="mode" id="mode"></p>
+
+  </div>
+
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
