@@ -5,6 +5,7 @@
 import { addEntry, watchEntries, storeMode } from "./store.js";
 import { botReply, MAX_TURN, normalizeTab } from "./bot.js";
 import { pickExample } from "./examples.js";
+import { SHELVES, beingSentence } from "./being.js";
 
 const MAX_LENGTH = 200;
 const KINDS = ["good", "comment", "reply"]; // 決めた種類（これ以外は good として扱う）
@@ -12,7 +13,7 @@ const KINDS = ["good", "comment", "reply"]; // 決めた種類（これ以外は
 // メニューごとの案内と、書く欄の薄い字（11/29 久末さん）
 const MENU = {
   now: { guide: "心の中に、いつもと違う気持ちが出たときに。ひとことだけでも。" },
-  morning: { guide: "朝、今日をどんな一日にしたいかを。" },
+  morning: { guide: "今日は、どんな自分でいたいですか。" },
   night: { guide: "今日あった良かったことを教えてください（1〜3つ）。" },
 };
 let currentTab = "now"; // いま開いているメニュー
@@ -27,6 +28,57 @@ let replyTarget = null; // 返信先のコメント { key, turn, text }。返信
 let sending = false;    // 送っている途中か（二重に送らないため）
 const replyButtons = {}; // コメントの番号 → そのコメントの［返信する］ボタン
 const replied = new Set(); // もう返信が付いたコメントの番号（1つのコメントに返信は1回まで）
+const entries = new Map(); // parent の鎖から、同じ話の元の文と返事を取る
+let picks = [];
+let openShelf = null;
+let generated = "";
+
+function drawBeing() {
+  $("#being").prop("hidden", currentTab !== "morning" || !!replyTarget);
+  $("#shelves").empty();
+  SHELVES.forEach((shelf, i) => {
+    $("<button>").attr({ type: "button", "aria-expanded": String(openShelf === i), "aria-controls": "beingWords" })
+      .text(shelf.name).on("click", () => { openShelf = openShelf === i ? null : i; drawBeing(); }).appendTo("#shelves");
+  });
+  $("#beingWords").empty();
+  if (openShelf !== null) SHELVES[openShelf].words.forEach((word) => {
+    const selected = picks.includes(word);
+    $("<button>").attr({ type: "button", "aria-pressed": String(selected) })
+      .prop("disabled", !selected && picks.length >= 3)
+      .text((selected ? "✓ " : "") + word).on("click", () => {
+        if (!selected && picks.length >= 3) return;
+        const previousPicks = [...picks];
+        picks = selected ? picks.filter((p) => p !== word) : [...picks, word];
+        const value = $("#text").val();
+        const next = beingSentence(picks);
+        // 選択で作った部分だけを入れ替え、本人が書き足した部分は残す。
+        const hasGenerated = generated && value.startsWith(generated);
+        const rest = hasGenerated ? value.slice(generated.length) : value;
+        const updated = next + (next && rest && !hasGenerated ? "\n" : "") + rest;
+        if (updated.length > MAX_LENGTH) {
+          picks = previousPicks;
+          showNotice("書き足した文と合わせて200字を超えるため、選択を変えられませんでした。");
+          return;
+        }
+        $("#text").val(updated);
+        generated = next;
+        drawBeing();
+      }).appendTo("#beingWords");
+  });
+  $("#beingStatus").text(picks.length ? picks.length + "／3 選択中" : "");
+}
+
+function conversation(key) {
+  const history = [];
+  const visited = new Set();
+  while (key && entries.has(key) && !visited.has(key)) {
+    visited.add(key);
+    const entry = entries.get(key);
+    history.unshift(entry);
+    key = entry.parent;
+  }
+  return history;
+}
 
 // ---------- 日時の文字を作る（例：2026/11/28 21:03:41） ----------
 function nowText() {
@@ -44,6 +96,7 @@ function showNotice(msg) {
 // ---------- 吹き出しを1件足す（課題の最低限①：名前＋日時＋文を append） ----------
 function render(key, e) {
   if (!e || typeof e.text !== "string") return;          // 中身の壊れたデータは出さない
+  entries.set(key, e);
   const isBot = e.who === "toitoi";                       // 決めた値のときだけ toitoi として扱う
   const kind = KINDS.includes(e.kind) ? e.kind : "good";
   const turn = Number(e.turn) || 0;
@@ -125,6 +178,7 @@ function scrollToEnd() {
 // ---------- 返信を始める・やめる ----------
 function startReply(key, turn, text, tab) {
   replyTarget = { key, turn, text, tab };
+  drawBeing();
   const short = text.length > 24 ? text.slice(0, 24) + "…" : text;
   $("#replyText").text("返信先：toitoi「" + short + "」");
   $("#replyTo").addClass("show");
@@ -133,6 +187,7 @@ function startReply(key, turn, text, tab) {
 
 function cancelReply() {
   replyTarget = null;
+  drawBeing();
   $("#replyTo").removeClass("show");
   $("#text").attr("placeholder", pickExample(currentTab)); // 薄い字の例は、出すたびに替える
 }
@@ -157,18 +212,20 @@ async function send() {
     // ① 自分の書き込みを保存する
     const tab = target ? target.tab : currentTab;          // 返信は、返信先と同じメニューに入れる
     const mine = { name, text, time: nowText(), kind: target ? "reply" : "good", who: "me", tab };
+    if (tab === "morning" && !target && picks.length) mine.picks = [...picks];
     if (target) mine.parent = target.key;
     const myKey = await addEntry(mine);
     waitingFor.add(myKey);                              // この書き込みへの返事は、間を置いて出す
 
     $("#text").val("");
+    if (!target && tab === "morning") { picks = []; openShelf = null; generated = ""; }
     cancelReply();
 
     // ② 保存が済んだ後に、toitoi の返事を1回だけ作って保存する
     const turn = target ? target.turn + 1 : 1;
     await addEntry({
       name: "toitoi",
-      text: botReply(text, turn, tab),
+      text: botReply(text, turn, tab, target ? conversation(target.key) : []),
       tab,
       time: nowText(),
       kind: "comment",
@@ -201,6 +258,7 @@ $("#cancel").on("click", cancelReply);
 // メニューを切り替える：そのメニューの書き込みだけを見せ、案内と薄い字を替える
 function showTab(tab) {
   currentTab = tab;
+  $("#text").toggleClass("morning", tab === "morning");
   $(".tabs button").removeClass("on");
   $('.tabs button[data-tab="' + tab + '"]').addClass("on");
   $("#guide").text(MENU[tab].guide);

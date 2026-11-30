@@ -19,36 +19,54 @@
 export const MAX_TURN = 3; // 3回目の返事は余白を残して終える（［返信する］を出さない）
 export const TABS = ["now", "morning", "night"];
 
-const AIZUCHI = ["うん、うん。", "そうでしたか。", "なるほど。"];
+export const AIZUCHI = ["うん、うん。", "そうでしたか。", "なるほど。", "うん。", "そっか。", "ええ。", "そうだったのですね。", "うんうん、聞いています。"];
+
+export const DIALECT = { "欲しか": "欲しい", "ほしか": "ほしい", "よか": "よい", "さみしか": "さみしい", "寂しか": "寂しい", "さびしか": "さびしい", "悲しか": "悲しい", "うれしか": "うれしい", "嬉しか": "嬉しい", "楽しか": "楽しい", "つらか": "つらい", "辛か": "辛い", "こわか": "こわい", "怖か": "怖い", "忙しか": "忙しい", "きつか": "きつい" };
+
+export function cleanEnding(text) {
+  let s = text.replace(/[、。！!？?\s]+$/, "");
+  if (/だろうけどね$/.test(s)) return s.slice(0, -1);
+  // 語の一部か判断できない名詞の末尾は残す。述語の後だけ助詞を除く。
+  const particle = s.match(/(?:けどね|よね|もん|ね|よ|な)$/)?.[0];
+  if (particle) {
+    const stem = s.slice(0, -particle.length);
+    const past = /(?:かった|[っれしえけげせてでべめんい]た|[んい]だ)$/.test(stem);
+    const adjective = /(?:しい|ない|たい|です|だ)$/.test(stem);
+    // 漢字を含む活用語と、識別できる仮名の活用形だけを扱う。
+    // 「つくね」「うるね」等と区別できない仮名だけの形は残す。
+    const verb = /(?:[一-龠々][ぁ-ゖ]*[うくぐすつぬぶむる]|[いきぎしちにびみりえけげせてでねへべめれ]る)$/.test(stem);
+    if (past || adjective || Object.keys(DIALECT).some(word => stem.endsWith(word)) || (particle !== "な" && verb)) s = stem;
+  }
+  for (const [word, plain] of Object.entries(DIALECT)) {
+    if (s.endsWith(word)) return s.slice(0, -word.length) + plain;
+  }
+  return s;
+}
 
 // 伝え返し：人が話すように返す（「 」で囲まない。11/29 久末さん）
 // 文の終わりで形を変える。「のですね」が自然につかない文は、人が聞き返すように「……」で返す。
 //   彼氏にフラれました → 彼氏にフラれたのですね。　悲しいです → 悲しいのですね。　好きだ → 好きなのですね。
 //   紅茶を飲んだ → 紅茶を飲んだのですね。　妻が同意してくれるか → 妻が同意してくれるか……。
-export function echoOf(s) {
+export function echoOf(s, variant = 0) {
+  s = cleanEnding(s);
+  if (/だろうけど$/.test(s) || isHesitation(s)) return s + "、という気持ちもあるのですね。";
+  const ending = ["のですね。", "、のですね。", "んですね。"][variant % 3];
   if (s.endsWith("…")) return s + "。";                                     // 30字で切った文
-  if (/(かった|しい|たい|ない)です$/.test(s)) return s.slice(0, -2) + "のですね。"; // 悲しいです・楽しかったです
-  if (/[えけげせぜてでねへべぺめれ]ました$/.test(s)) return s.slice(0, -3) + "たのですね。"; // フラれました・疲れました
-  if (/[たるいうくすつぬむぶぐ]$/.test(s) || /[んい]だ$/.test(s)) return s + "のですね。"; // 飲んだ・泳いだ も動詞
-  if (/[^んい]だ$/.test(s)) return s.slice(0, -1) + "なのですね。";             // 好きだ
+  if (/(かった|しい|たい|ない)です$/.test(s)) return s.slice(0, -2) + ending;
+  if (/[えけげせぜてでねへべぺめれ]ました$/.test(s)) return s.slice(0, -3) + "た" + ending;
+  if (/[たるいうくすつぬむぶぐ]$/.test(s) || /[んい]だ$/.test(s)) return s + ending;
+  if (/[^んい]だ$/.test(s)) return s.slice(0, -1) + ["なのですね。", "、なのですね。", "なんですね。"][variant % 3];
   return s + "……。";
 }
 
 // 1回目・2回目に置くひとこと（受け取る・余白を置く。評価と助言は入れない）
-const AFTERGLOW = {
-  night: {
-    1: ["その時間が、ここに残りましたね。", "そのときの様子が浮かびました。", "ここに置いておきますね。"],
-    2: ["その感じ、伝わってきました。", "そのときの様子が、もう少し浮かびました。", "受け取りました。"],
-  },
-  morning: {
-    1: ["今日の小さな目印が、ここに残りましたね。", "朝のその気持ち、受け取りました。", "ここに置いておきますね。"],
-    2: ["その感じ、伝わってきました。", "受け取りました。", "ここに置いておきますね。"],
-  },
-  now: {
-    1: ["その気持ち、ここに置いておきますね。", "そういう気持ちが、今あるのですね。", "受け取りました。"],
-    2: ["その感じ、伝わってきました。", "受け取りました。", "ここに置いておきますね。"],
-  },
+const KEEP = ["ここで、そっと預かりますね。", "預かりました。", "その言葉、預かっておきますね。", "森の奥に、しまっておきますね。", "ここで、預かっておきますね。", "書いてくれた言葉を、預かりました。", "この森で、そっと預かります。", "その言葉を、ここで預かりますね。"];
+export const AFTERGLOW = {
+  now: [...KEEP, "その気持ち、預かっておきますね。"],
+  morning: [...KEEP, "朝のその言葉、預かりました。"],
+  night: [...KEEP, "今日のその言葉、預かりました。"],
 };
+export const REFLECTIONS = ["が、今あるのですね。", "が、ここにあるのですね。", "、なのですね。"];
 
 // いまのきもち：書かれた気持ちの言葉を拾い、その気持ちをそのまま返す（感情の反射）。
 // 書かれていない気持ちは足さない。一覧にない文は、伝え返しとひとことだけにする。
@@ -79,12 +97,7 @@ export const DANGER_REPLY = [
 ].join("\n");
 
 // 3回目の終わり方。会話は閉じず、続きは本人に委ねる（指示の形にしない）
-const MARGIN = ["また、思い浮かんだときに。", "続きは、いつでもここに。", "ここに置いておきますね。"];
-
-// 候補の中から1つ、でたらめに選ぶ
-function pick(list) {
-  return list[Math.floor(Math.random() * list.length)];
-}
+export const MARGIN = ["また、思い浮かんだときに。", "続きは、いつでもここに。", "森で、待っていますね。", "この森で、預かっておきますね。", "言葉の続きも、いつでもここに。", "預かった言葉は、この森に。"];
 
 // 決めたメニュー以外は「夜」として扱う（印のない古い書き込みも夜）
 export function normalizeTab(tab) {
@@ -102,7 +115,14 @@ export function firstSentence(text) {
 
 // 書かれた気持ちの言葉を探す。無ければ null
 export function feelingOf(text) {
-  const hit = FEELINGS.find((f) => f.words.some((w) => text.includes(w)));
+  const unquoted = text.replace(/「[^」]*(?:」|$)/g, "");
+  const hit = FEELINGS.find((f) => f.words.some((w) => {
+    for (const match of unquoted.matchAll(new RegExp(w, "g"))) {
+      const after = unquoted.slice(match.index + w.length);
+      if (!/^(?:では(?:ない|なかった|なく)|じゃ(?:ない|なかった|なく)|[いし]?く(?:ない|なかった|なく)|(?:い|しい)?(?:気持ち)?(?:は|が)?(?:ない|なかった))/.test(after)) return true;
+    }
+    return false;
+  }));
   return hit ? hit.name : null;
 }
 
@@ -112,16 +132,49 @@ export function isDanger(text) {
 
 // 返事の文を作る。turn は、その話題で何回目の返事か（1〜3）。tab はメニュー
 // 返事は「受け止め／伝え返し／ひとこと」の3行。行の間は改行でつなぎ、画面で1行ずつ間を置いて出す。
-export function botReply(text, turn, tab) {
+// history は parent をたどって得た同じ話の書き込みだけ。全行を重複判定する。
+export function botReply(text, turn, tab, history = []) {
   if (isDanger(text)) return DANGER_REPLY;
   const t = normalizeTab(tab);
-  const lines = [pick(AIZUCHI), echoOf(firstSentence(text))];
+  const used = new Set(history.filter((e) => e.who === "toitoi").flatMap((e) => e.text.split("\n")));
+  const fresh = (list) => list.find((line) => !used.has(line));
+  const pick = (list) => {
+    const remaining = list.filter((line) => !used.has(line));
+    return remaining[Math.floor(Math.random() * remaining.length)];
+  };
+  const sentence = firstSentence(text);
+  const echoes = [0, 1, 2].map((i) => echoOf(sentence, (turn - 1 + i) % 3));
+  // 同じ文の繰り返しで伝え返しの候補を使い切った場合も、新しい感情は足さない。
+  echoes.push(cleanEnding(sentence) + "、と書いてくれたのですね。", cleanEnding(sentence) + "、という言葉を預かりました。");
+  const lines = [pick(AIZUCHI), fresh(echoes)];
+  const previous = history.filter((e) => e.who === "me").at(-1);
+  const before = previous && !isDanger(previous.text) && statedFeeling(previous.text);
+  const current = statedFeeling(text);
   if (turn >= MAX_TURN) {
     lines.push(pick(MARGIN));
+  } else if (turn >= 2 && before && current && before !== current) {
+    lines.push(fresh([before + "と、" + current + "が、両方あるのですね。", before + "と、" + current + "を、ここで預かりますね。"]));
   } else if (t === "now" && feelingOf(text)) {
-    lines.push(feelingOf(text) + "が、今あるのですね。");
+    lines.push(pick(REFLECTIONS.map((suffix) => feelingOf(text) + suffix)));
   } else {
-    lines.push(pick(AFTERGLOW[t][turn]));
+    lines.push(pick(AFTERGLOW[t]));
   }
+  if (!lines[2]) lines[2] = pick(AFTERGLOW[t]);
   return lines.join("\n");
+}
+
+// 欲求・迷いは書かれた文そのものを使う。否定・引用は感情の断定を避ける。
+function statedFeeling(text) {
+  const s = cleanEnding(firstSentence(text).replace(/^（仮）/, ""));
+  if (isDanger(text)) return null;
+  if (!/[「」]/.test(s)) {
+    if (/だろうけど$/.test(s) || isHesitation(s)) return s + "、という気持ち";
+    if (/(欲しい|ほしい)$/.test(s) || (/[いきぎしちにびみりえけげせてねべめれ]たい$/.test(s) && !/(冷たい|つめたい|重たい|おもたい|眠たい|ねむたい|めでたい|おめでたい)$/.test(s))) return s + "気持ち";
+  }
+  return feelingOf(s);
+}
+
+function isHesitation(s) {
+  // 「さかな」等を迷いにしない。述語、または指定された名詞の後だけ認める。
+  return /(?:[いたるうくすつぬむぶぐ]|です|だ|わがまま|我がまま)かなあ?$/.test(s);
 }
