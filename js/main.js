@@ -279,7 +279,7 @@ showTab("now");
 $("#mode").text(
   storeMode() === "firebase"
     ? "保存先：Firebase（練習用。仮の文だけを書く）"
-    : "保存先：このブラウザの中（Firebase の設定がまだのため）"
+    : "保存先：このブラウザの中（ほかの人には見えません）"
 );
 
 watchEntries(render).catch((err) => {
